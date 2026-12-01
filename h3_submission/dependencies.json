@@ -2,7 +2,7 @@
   "InfiniCore": {
     "repository": "https://github.com/aoshuo-tian/InfiniCore",
     "branch": "minimax-h3",
-    "commit": "ee212e86ad28faddd7e4fb3a1ceecf392b17f360"
+    "commit": "bbb8deff6994fa3f9c6d9e191eeddcebb13bb6a1"
   },
   "NineToothed": {
     "repository": "https://github.com/aoshuo-tian/ninetoothed",
