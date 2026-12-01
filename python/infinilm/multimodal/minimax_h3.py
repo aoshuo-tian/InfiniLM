@@ -462,10 +462,17 @@ class MiniMaxH3TransformerRunner:
             distributed_config = DistConfig(tp_size=tp_size)
 
         self.device = infinicore.device(_runtime_device_type(device), device_id)
+        pre_transpose = (
+            self.device.type == "cuda"
+            and torch.version.hip is not None
+            and getattr(torch.cuda.get_device_properties(device_id), "gcnArchName", "").split(":")[0]
+            == "gfx936"
+        )
         self.engine = InferEngine(
             str(self.transformer_path),
             device=self.device,
             distributed_config=distributed_config,
+            pre_transpose=pre_transpose,
         )
         self.rope_freq_dim = int(self.engine.hf_config.get("rope_freq_dim", 16))
         self.rope_theta = float(self.engine.hf_config.get("rope_theta", 10000.0))

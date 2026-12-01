@@ -7,16 +7,17 @@ import re
 def validate(dependencies, core=None):
     dependencies = Path(dependencies).resolve()
     manifest = {}
-    for kind, count in (('qknorm', 12), ('qkrope', 8)):
+    for kind, count in (('qknorm', 12), ('qkrope', 8), ('h3_rows', 6)):
         generated = dependencies / kind / 'generated'
         sources = list(generated.glob('*.cpp'))
         if len(sources) != count:
             raise ValueError(f'{kind} 应有 {count} 个公开 C++ 源文件：{generated}')
-        for required in (generated / (kind + '.c'), generated / (kind + '.h'),
-                         dependencies / 'abi/ninetoothed.h'):
+        entries = [generated / (kind + '.c'), generated / (kind + '.h')] if kind != 'h3_rows' else [
+            generated / f'h3_indexed_{operation}.h' for operation in ('adaln', 'residual', 'rmsnorm_adaln')]
+        for required in [*entries, dependencies / 'abi/ninetoothed.h']:
             if not required.is_file():
                 raise ValueError('缺少公开构建输入：' + str(required))
-        for source in [*sources, *generated.glob('*.h'), generated / (kind + '.c')]:
+        for source in {*sources, *generated.glob('*.h'), *entries}:
             manifest[str(source)] = hashlib.sha256(source.read_bytes()).hexdigest()
             for include in re.findall(r'^\s*#\s*include\s*"([^"]+)"', source.read_text(), re.M):
                 if not (source.parent / include).is_file():

@@ -8,6 +8,7 @@
 
 #include <infinicore/ops/add.hpp>
 #ifdef INFINILM_ENABLE_NINETOOTHED_HYGON_ADALN
+#include "h3_indexed_modulation.hpp"
 #include <infinicore/ops/adaln.hpp>
 #endif
 #include <infinicore/ops/cast.hpp>
@@ -389,6 +390,34 @@ infinicore::Tensor MiniMaxH3TransformerBlock::forward(
     const std::optional<infinicore::Tensor> &rotary_cos_sin_cache) const {
     auto modulation = adaln_proj_->forward(temb)->view(
         {temb->size(0) * H3_MODALITY_COUNT, 6 * hidden_size_});
+#ifdef INFINILM_ENABLE_NINETOOTHED_HYGON_ADALN
+    if (h3indexed::eligible(hidden_states, modulation, adaln_indices)) {
+        auto residual = [&](const infinicore::Tensor &input, const infinicore::Tensor &branch,
+                            size_t gate) {
+            if (branch->shape() == input->shape() && branch->dtype() == input->dtype()
+                && branch->device() == input->device() && branch->is_contiguous()) {
+                return h3indexed::residual(input, branch, modulation, adaln_indices, gate * hidden_size_);
+            }
+            auto expanded = gather_rows(modulation, adaln_indices)->unsqueeze(0);
+            return apply_gated_residual(input, expanded->narrow({{2, gate * hidden_size_, hidden_size_}}),
+                                        branch);
+        };
+        auto normalize = [&](const infinicore::Tensor &input, const auto &norm, size_t shift) {
+            auto weight = norm->weight();
+            if (weight && weight->dtype() == input->dtype() && weight->device() == input->device()
+                && weight->is_contiguous() && weight->ndim() == 1 && weight->size(0) == hidden_size_) {
+                return h3indexed::modulate(input, modulation, adaln_indices, shift * hidden_size_,
+                                           weight, static_cast<float>(norm->eps()));
+            }
+            return h3indexed::modulate(norm->forward(input), modulation, adaln_indices, shift * hidden_size_);
+        };
+        auto normalized = normalize(hidden_states, norm1_, 0);
+        auto attention = attn_->forward(normalized, rope, position_ids, rotary_cos_sin_cache);
+        auto output = residual(hidden_states, attention, 2);
+        normalized = normalize(output, norm2_, 3);
+        return residual(output, ff_->forward(normalized), 5);
+    }
+#endif
     auto token_modulation = gather_rows(modulation, adaln_indices)->unsqueeze(0);
     auto shift_msa = token_modulation->narrow({{2, 0, hidden_size_}});
     auto scale_msa = token_modulation->narrow({{2, hidden_size_, hidden_size_}});

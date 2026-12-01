@@ -95,6 +95,9 @@ target("_infinilm")
     -- Both wrappers are compiled even when the experimental QKRoPE route is off.
     -- Their AOT sources are public inputs, not pre-existing archives in an AFS tree.
     add_deps("h3-qknorm-aot", "h3-qkrope-aot")
+    if has_config("ninetoothed-hygon-adaln") then
+        add_deps("h3-rows-aot")
+    end
     add_linkdirs(path.join(os.getenv("DTK_ROOT") or "/opt/dtk", "lib"))
     add_syslinks("amdhip64")
     add_ldflags("-Wl,-z,defs", {force = true})

@@ -25,3 +25,17 @@ for _, kind in ipairs({"qknorm", "qkrope"}) do
         end)
     target_end()
 end
+
+if has_config("ninetoothed-hygon-adaln") then
+    local rows = path.join(dependencies, "h3_rows", "generated")
+    target("h3-rows-aot")
+        set_default(false)
+        set_kind("static")
+        set_languages("cxx17")
+        add_cxflags("-fPIC", "-O3", {force = true})
+        add_defines("__HIP_PLATFORM_AMD__")
+        add_includedirs(path.join(dtk, "include"), path.join(dtk, "hip", "include"))
+        add_includedirs(rows, {public = true})
+        add_files(path.join(rows, "*.cpp"))
+    target_end()
+end
