@@ -403,12 +403,6 @@ infinicore::Tensor MiniMaxH3TransformerBlock::forward(
                                         branch);
         };
         auto normalize = [&](const infinicore::Tensor &input, const auto &norm, size_t shift) {
-            auto weight = norm->weight();
-            if (weight && weight->dtype() == input->dtype() && weight->device() == input->device()
-                && weight->is_contiguous() && weight->ndim() == 1 && weight->size(0) == hidden_size_) {
-                return h3indexed::modulate(input, modulation, adaln_indices, shift * hidden_size_,
-                                           weight, static_cast<float>(norm->eps()));
-            }
             return h3indexed::modulate(norm->forward(input), modulation, adaln_indices, shift * hidden_size_);
         };
         auto normalized = normalize(hidden_states, norm1_, 0);
